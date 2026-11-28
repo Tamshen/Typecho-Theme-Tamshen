@@ -86,7 +86,9 @@ function recordPostView(\Widget\Archive $archive): int
         $views = 1;
     }
 
-    \Typecho\Cookie::set($cookieKey, '1', $archive->options->time + 86400);
+    // $archive->options 是 protected 属性，外部读取会得到 null，
+    // 曾导致过期时间算成 86400（1970 年）而每次刷新都重复计数。
+    \Typecho\Cookie::set($cookieKey, '1', \Typecho\Date::time() + 86400);
     return $views;
 }
 

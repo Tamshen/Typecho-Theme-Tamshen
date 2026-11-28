@@ -41,7 +41,9 @@ function getPostCover(\Widget\Archive $archive): string
         return html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
     }
 
-    return !empty($archive->options->defaultCover) ? trim((string) $archive->options->defaultCover) : '';
+    // $archive->options 是 protected 属性，外部读取恒为 null，默认封面因此从未生效。
+    $defaultCover = trim((string) \Widget\Options::alloc()->defaultCover);
+    return $defaultCover;
 }
 
 function escapeCssUrl(string $url): string
