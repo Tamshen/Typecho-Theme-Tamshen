@@ -442,8 +442,8 @@ body.is-home .is-placeholder .card-title p { color: var(--muted); }
 .links-page .comments-area { margin-top: 88px; }
 
 .post-page { padding: 144px 20px 0; }
-.post-header { margin: 0 auto 54px; text-align: center; }
-.post-header h1 { max-width: 960px; margin: 0 auto 22px; font-family: var(--font-serif); font-size: 36px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.post-header { max-width: var(--reading-width); margin: 0 auto 54px; text-align: center; }
+.post-header h1 { margin: 0 auto 22px; font-family: var(--font-serif); font-size: 36px; font-weight: 500; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
 .post-byline { font-size: 12px; letter-spacing: 0; text-transform: capitalize; }
 .post-byline a:hover { color: var(--hover); }
 .page-header { margin-bottom: 44px; }
