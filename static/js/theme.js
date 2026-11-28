@@ -1,6 +1,284 @@
 (function () {
     'use strict';
 
+    // Loaded by themePageFields only: enhance the real Typecho field, not a second copy.
+    if (document.currentScript && document.currentScript.hasAttribute('data-links-editor')) {
+        var linksInput = document.querySelector('[data-links-json]');
+        var linksTemplate = document.querySelector('select[name="template"]');
+        if (!linksInput || !linksTemplate) return;
+        var linksField = linksInput.closest('li.field');
+        var linksForm = linksInput.closest('form');
+        if (!linksField || !linksForm) return;
+        linksField.classList.add('tamshen-links-field');
+        var linksEditor = document.createElement('div');
+        linksEditor.className = 'tamshen-links-editor';
+        var linksToolbar = document.createElement('div');
+        linksToolbar.className = 'tamshen-links-toolbar';
+        var linksCount = document.createElement('span');
+        linksCount.className = 'tamshen-links-count';
+        linksCount.setAttribute('aria-live', 'polite');
+        var linksActions = document.createElement('div');
+        linksActions.className = 'tamshen-links-actions';
+        function linksButton(label) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            // Native admin treats every .btn-xs here as “delete this custom field”.
+            button.className = 'btn';
+            button.textContent = label;
+            return button;
+        }
+        var linksAdd = linksButton('添加链接');
+        var linksToggle = linksButton('编辑原始 JSON');
+        linksInput.id = linksInput.id || 'tamshen-links-json';
+        linksToggle.setAttribute('aria-controls', linksInput.id);
+        var linksRows = document.createElement('div');
+        linksRows.className = 'tamshen-links-rows';
+        var linksError = document.createElement('p');
+        linksError.className = 'tamshen-links-error';
+        linksError.setAttribute('role', 'alert');
+        linksError.hidden = true;
+        linksActions.appendChild(linksAdd);
+        linksActions.appendChild(linksToggle);
+        linksToolbar.appendChild(linksCount);
+        linksToolbar.appendChild(linksActions);
+        linksEditor.appendChild(linksToolbar);
+        linksEditor.appendChild(linksError);
+        linksEditor.appendChild(linksRows);
+        linksInput.before(linksEditor);
+        var linkItems = [];
+        var expandedLinkItems = new Set();
+        var linksRawMode = false;
+        var linksControlId = 0;
+        var linkKeys = ['name', 'url', 'description', 'image'];
+
+        function parseLinkItems(value) {
+            var parsed;
+            try { parsed = value.trim() ? JSON.parse(value) : []; }
+            catch (error) { throw new Error('JSON 格式有误。原始内容已保留，请修正后重新解析。'); }
+            if (!Array.isArray(parsed) || parsed.some(function (item) {
+                return !item || typeof item !== 'object' || Array.isArray(item) || linkKeys.some(function (key) {
+                    return item[key] != null && typeof item[key] !== 'string';
+                });
+            })) throw new Error('请使用链接对象组成的 JSON 数组，名称、网址、简介和图片须为文字。原始内容已保留。');
+            return parsed;
+        }
+        function isLinkUrl(value) {
+            if (/[\r\n\t]/.test(value.trim())) return false;
+            try {
+                var url = new URL(value.trim());
+                return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+            } catch (error) { return false; }
+        }
+        function linksActive() { return linksTemplate.value === 'page-links.php'; }
+        function markLinksChanged() {
+            // Typecho's native write event enables autosave and the unsaved-change prompt.
+            linksForm.dispatchEvent(new Event('write', { bubbles: true }));
+        }
+        function syncLinks() {
+            linksInput.value = JSON.stringify(linkItems);
+            linksInput.dispatchEvent(new Event('change', { bubbles: true }));
+            markLinksChanged();
+        }
+        function validateLinksRaw() {
+            var message = '';
+            if (linksActive() && linksRawMode) {
+                try {
+                    var items = parseLinkItems(linksInput.value);
+                    items.forEach(function (item, index) {
+                        if (!(item.name || '').trim() || !isLinkUrl(item.url || '')
+                            || ((item.image || '').trim() && !isLinkUrl(item.image))) {
+                            throw new Error('第 ' + (index + 1) + ' 条链接需要名称和完整的 HTTP/HTTPS 网址，图片地址也须为 HTTP/HTTPS。');
+                        }
+                    });
+                } catch (error) { message = error.message; }
+            }
+            linksInput.setCustomValidity(message);
+            linksError.textContent = message;
+            linksError.hidden = message === '';
+            return message === '';
+        }
+        function syncLinksTemplate() {
+            var active = linksActive();
+            linksField.hidden = !active;
+            // Omitted fields are deleted by Typecho: preserve nonempty data on template switches.
+            linksInput.disabled = !active && linksInput.value.trim() === '';
+            linksEditor.querySelectorAll('input, textarea').forEach(function (control) { control.disabled = !active || linksRawMode; });
+            validateLinksRaw();
+        }
+        function setLinksRawMode(rawMode) {
+            linksRawMode = rawMode;
+            linksInput.hidden = !rawMode;
+            linksRows.hidden = rawMode;
+            linksAdd.hidden = rawMode;
+            linksToggle.textContent = rawMode ? '解析为可视化表单' : '编辑原始 JSON';
+            linksToggle.setAttribute('aria-expanded', String(rawMode));
+            linksCount.textContent = rawMode ? '原始 JSON 编辑' : linkItems.length + ' 个链接';
+            syncLinksTemplate();
+        }
+        function renderLinkRows(focusIndex, focusField) {
+            linksRows.textContent = '';
+            linksCount.textContent = linkItems.length + ' 个链接';
+            if (!linkItems.length) {
+                var empty = document.createElement('p');
+                empty.className = 'tamshen-links-empty';
+                empty.textContent = '还没有友情链接，点击“添加链接”开始。';
+                linksRows.appendChild(empty);
+            }
+            linkItems.forEach(function (item, index) {
+                var row = document.createElement('section');
+                row.className = 'tamshen-link-row';
+                var details = document.createElement('details');
+                details.className = 'tamshen-link-details';
+                details.open = expandedLinkItems.has(item);
+                details.addEventListener('toggle', function () {
+                    if (details.open) expandedLinkItems.add(item);
+                    else expandedLinkItems.delete(item);
+                });
+                var heading = document.createElement('summary');
+                heading.className = 'tamshen-link-heading';
+                var label = document.createElement('span');
+                label.className = 'tamshen-link-label';
+                var title = document.createElement('strong');
+                title.id = 'tamshen-link-' + (++linksControlId);
+                row.setAttribute('aria-labelledby', title.id);
+                var address = document.createElement('small');
+                function updateLinkSummary() {
+                    title.textContent = (index + 1) + '. ' + ((item.name || '').trim() || '未命名链接');
+                    address.textContent = (item.url || '').trim() || '未填写网址';
+                }
+                updateLinkSummary();
+                label.appendChild(title);
+                label.appendChild(address);
+                heading.appendChild(label);
+                details.appendChild(heading);
+                row.appendChild(details);
+                var actions = document.createElement('div');
+                actions.className = 'tamshen-link-actions';
+                function moveLink(delta) {
+                    var target = index + delta;
+                    linkItems.splice(target, 0, linkItems.splice(index, 1)[0]);
+                    syncLinks();
+                    renderLinkRows(target);
+                }
+                var up = linksButton('上移');
+                up.disabled = index === 0;
+                up.setAttribute('aria-label', '上移第 ' + (index + 1) + ' 条链接');
+                up.addEventListener('click', function () { moveLink(-1); });
+                var down = linksButton('下移');
+                down.disabled = index === linkItems.length - 1;
+                down.setAttribute('aria-label', '下移第 ' + (index + 1) + ' 条链接');
+                down.addEventListener('click', function () { moveLink(1); });
+                var remove = linksButton('移除');
+                remove.setAttribute('aria-label', '移除第 ' + (index + 1) + ' 条链接');
+                remove.addEventListener('click', function () {
+                    if (linkKeys.some(function (key) { return (item[key] || '').trim() !== ''; })
+                        && !window.confirm('移除这条友情链接？保存页面后生效。')) return;
+                    linkItems.splice(index, 1);
+                    syncLinks();
+                    renderLinkRows(Math.min(index, linkItems.length - 1));
+                    if (!linkItems.length) linksAdd.focus();
+                });
+                [up, down, remove].forEach(function (button) { actions.appendChild(button); });
+                row.appendChild(actions);
+                var fields = document.createElement('div');
+                fields.className = 'tamshen-link-fields';
+                [['name', '名称（必填）'], ['url', '网址（必填）'], ['description', '简介（选填）'], ['image', '图片地址（选填）']].forEach(function (field) {
+                    var key = field[0];
+                    var label = document.createElement('label');
+                    var caption = document.createElement('span');
+                    caption.textContent = field[1];
+                    var multiline = key === 'description' || key === 'image';
+                    var input = document.createElement(multiline ? 'textarea' : 'input');
+                    if (multiline) input.rows = 3;
+                    input.id = title.id + '-' + key;
+                    input.setAttribute('data-link-property', key);
+                    label.htmlFor = input.id;
+                    input.value = item[key] || '';
+                    input.disabled = !linksActive() || linksRawMode;
+                    input.required = key === 'name' || key === 'url';
+                    if (key === 'url' || key === 'image') {
+                        if (key === 'url') input.type = 'url';
+                        else input.inputMode = 'url';
+                        input.placeholder = 'https://';
+                    } else if (key === 'name') input.type = 'text';
+                    function validateControl() {
+                        var message = '';
+                        if (key === 'name' && !input.value.trim()) message = '请填写链接名称。';
+                        if ((key === 'url' && !isLinkUrl(input.value))
+                            || (key === 'image' && input.value.trim() && !isLinkUrl(input.value))) {
+                            message = '请填写完整的 HTTP 或 HTTPS 地址。';
+                        }
+                        input.setCustomValidity(message);
+                    }
+                    validateControl();
+                    input.addEventListener('invalid', function () {
+                        details.open = true;
+                        expandedLinkItems.add(item);
+                    });
+                    input.addEventListener('input', function () {
+                        item[key] = input.value;
+                        if (key === 'name' || key === 'url') updateLinkSummary();
+                        validateControl();
+                        syncLinks();
+                    });
+                    label.appendChild(caption);
+                    label.appendChild(input);
+                    fields.appendChild(label);
+                });
+                details.appendChild(fields);
+                linksRows.appendChild(row);
+            });
+            if (focusIndex != null && focusIndex >= 0 && linksRows.children[focusIndex]) {
+                var focusedRow = linksRows.children[focusIndex];
+                if (focusField) {
+                    focusedRow.querySelector('details').open = true;
+                    expandedLinkItems.add(linkItems[focusIndex]);
+                    focusedRow.querySelector('input').focus();
+                } else focusedRow.querySelector('summary').focus();
+            }
+        }
+        linksAdd.addEventListener('click', function () {
+            linkItems.push({ name: '', url: '', description: '', image: '' });
+            syncLinks();
+            renderLinkRows(linkItems.length - 1, true);
+        });
+        linksToggle.addEventListener('click', function () {
+            if (!linksRawMode) {
+                setLinksRawMode(true);
+                linksInput.focus();
+                return;
+            }
+            try {
+                linkItems = parseLinkItems(linksInput.value);
+                renderLinkRows();
+                setLinksRawMode(false);
+            } catch (error) {
+                linksError.textContent = error.message;
+                linksError.hidden = false;
+                linksInput.focus();
+            }
+        });
+        linksInput.addEventListener('input', function () {
+            validateLinksRaw();
+            markLinksChanged();
+        });
+        linksForm.addEventListener('submit', function (event) {
+            if (linksActive() && linksRawMode && !validateLinksRaw()) {
+                event.preventDefault();
+                linksInput.reportValidity();
+            }
+        });
+        linksTemplate.addEventListener('change', syncLinksTemplate);
+        try {
+            linkItems = parseLinkItems(linksInput.value);
+            renderLinkRows();
+            setLinksRawMode(false);
+        } catch (error) {
+            setLinksRawMode(true);
+        }
+        return;
+    }
+
     if (window.console && window.console.info) {
         window.console.info('TAMSHEN Theme - Design by TAMSHEN - https://github.com/Tamshen');
     }

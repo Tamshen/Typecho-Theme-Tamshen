@@ -6,7 +6,7 @@
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-$linksValue = isset($this->fields->linksJson) ? trim((string) $this->fields->linksJson) : '';
+$linksValue = trim(tamshenLinksJsonValue($this->fields->linksJson));
 $linksData = $linksValue === '' ? array() : json_decode($linksValue, true);
 $linksValid = $linksValue === '' || is_array($linksData);
 $links = array();

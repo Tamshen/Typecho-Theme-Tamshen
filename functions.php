@@ -6,6 +6,7 @@ require_once __DIR__ . '/function/template.php';
 require_once __DIR__ . '/function/icons.php';
 require_once __DIR__ . '/function/comments.php';
 require_once __DIR__ . '/function/admin.php';
+require_once __DIR__ . '/function/links.php';
 
 function getThemeVersion(): string
 {
@@ -201,6 +202,11 @@ function themeConfigHandle(array $settings, bool $isInit): void
     $settings = filterThemeSettings($settings);
     persistThemeSettings($settings);
     if ($backup) writeThemeConfigBackup($settings);
+}
+
+function themePageFields($layout)
+{
+    tamshenPageLinksFields($layout);
 }
 
 function themeFields($layout)
