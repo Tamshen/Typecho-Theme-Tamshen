@@ -219,6 +219,9 @@ function themeFields($layout)
         _t('文章浏览次数，由主题自动更新，也可以手动修正。')
     );
     $views->input->setAttribute('min', 0);
+    $views->input->setAttribute('step', 1);
+    $views->input->setAttribute('inputmode', 'numeric');
+    tamshenPrepareAdminField($views);
     $layout->addItem($views);
 
 }
