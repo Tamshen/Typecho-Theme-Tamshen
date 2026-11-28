@@ -5,6 +5,7 @@ require_once __DIR__ . '/function/views.php';
 require_once __DIR__ . '/function/template.php';
 require_once __DIR__ . '/function/icons.php';
 require_once __DIR__ . '/function/comments.php';
+require_once __DIR__ . '/function/admin.php';
 
 function getThemeVersion(): string
 {

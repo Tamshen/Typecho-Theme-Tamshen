@@ -129,6 +129,8 @@
     var progress = document.querySelector('.reading-progress span');
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     var lenis = null;
+    var adminEditLink = document.querySelector('[data-admin-edit]');
+    var adminEditor = document.querySelector('[data-admin-editor]');
 
     document.querySelectorAll('.archive-layout').forEach(function (layout) {
         if (!layout.querySelector('.site-sidebar')) layout.classList.add('no-sidebar');
@@ -136,15 +138,84 @@
 
     loadOptionalStylesheet(vendorUrls.lenisCss, vendorUrls.lenisCssFallback);
     loadOptionalScript(vendorUrls.lenis, vendorUrls.lenisFallback, function () {
-        if (!lenis && window.Lenis && !reducedMotion.matches) lenis = new window.Lenis({ autoRaf: true });
+        if (!lenis && window.Lenis && !reducedMotion.matches) {
+            lenis = new window.Lenis({ autoRaf: true });
+            if (adminEditor && adminEditor.open) lenis.stop();
+        }
     });
+
+    // Same pattern as the Chen theme: lazy iframe, retained while the dialog is closed.
+    if (adminEditLink && adminEditor && typeof adminEditor.showModal === 'function'
+        && adminEditLink.origin === window.location.origin) {
+        var adminFrame = null;
+        var adminLoadTimer;
+        var adminEditorBody = adminEditor.querySelector('[data-admin-editor-body]');
+        var adminEditorStatus = adminEditor.querySelector('[data-admin-editor-status]');
+
+        function closeAdminEditor() {
+            adminEditor.close();
+        }
+
+        adminEditLink.addEventListener('click', function (event) {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (adminEditor.open) return;
+            if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+            if (searchPanel && !searchPanel.hidden) searchPanel.querySelector('.search-close').click();
+            adminEditor.showModal();
+            document.body.classList.add('admin-editor-open');
+            if (lenis) lenis.stop();
+
+            if (!adminFrame) {
+                adminEditorStatus.hidden = false;
+                adminFrame = document.createElement('iframe');
+                adminFrame.className = 'admin-editor-frame';
+                adminFrame.title = 'Typecho ' + document.getElementById('admin-editor-title').textContent;
+                adminFrame.addEventListener('load', function () {
+                    window.clearTimeout(adminLoadTimer);
+                    adminEditorStatus.hidden = true;
+                    // Keyboard events inside an iframe do not bubble to the parent page.
+                    try {
+                        adminFrame.contentDocument.addEventListener('keydown', function (frameEvent) {
+                            if (frameEvent.key === 'Escape' && !frameEvent.defaultPrevented) {
+                                frameEvent.preventDefault();
+                                closeAdminEditor();
+                            }
+                        });
+                    } catch (error) {
+                        // A redirected cross-origin page can still use the external-open fallback.
+                    }
+                });
+                adminFrame.src = adminEditLink.href;
+                adminEditorBody.appendChild(adminFrame);
+                adminLoadTimer = window.setTimeout(function () {
+                    adminEditorStatus.textContent = '编辑器加载较慢，可点击“新窗口打开”进入后台。';
+                }, 15000);
+            }
+        });
+        adminEditor.querySelector('[data-admin-editor-close]').addEventListener('click', closeAdminEditor);
+        adminEditor.addEventListener('close', function () {
+            document.body.classList.remove('admin-editor-open');
+            if (lenis) lenis.start();
+            adminEditLink.focus();
+        });
+        adminEditor.querySelector('[data-admin-editor-refresh]').addEventListener('click', function () {
+            if (window.confirm('请先在编辑器中保存修改。刷新会重新加载当前页面，未保存的修改会丢失。确定刷新预览吗？')) {
+                window.location.reload();
+            }
+        });
+    }
+
+    function getScrollOffset() {
+        return parseFloat(window.getComputedStyle(document.documentElement).scrollPaddingTop) || 88;
+    }
 
     function scrollToTarget(target, block) {
         if (lenis) {
             var targetTop = target.getBoundingClientRect().top + window.scrollY;
             var offset = block === 'center'
                 ? Math.min(0, (window.innerHeight - target.offsetHeight) / -2)
-                : -88;
+                : -getScrollOffset();
             lenis.scrollTo(targetTop, { offset: offset });
             return;
         }
@@ -1128,8 +1199,9 @@
 
             function updateActiveToc() {
                 var activeIndex = 0;
+                var activeThreshold = getScrollOffset() + 32;
                 headings.forEach(function (heading, index) {
-                    if (heading.getBoundingClientRect().top <= 120) activeIndex = index;
+                    if (heading.getBoundingClientRect().top <= activeThreshold) activeIndex = index;
                 });
                 tocLinks.forEach(function (link, index) {
                     link.classList.toggle('active', index === activeIndex);
