@@ -69,7 +69,10 @@ $hasPosts = $this->have();
                 <?php $cover = getPostCover($this); ?>
                 <article class="grid-item">
                     <a href="<?php $this->permalink(); ?>" aria-label="<?php $this->title(); ?>">
-                        <div class="card-image is-placeholder<?php if ($cover): ?> cover-pending<?php endif; ?>"<?php if ($cover): ?> data-cover="<?php echo htmlspecialchars($cover, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>>
+                        <div class="card-image <?php echo $cover ? 'has-cover cover-pending' : 'is-placeholder'; ?>">
+                            <?php if ($cover): ?>
+                                <img class="card-cover" data-src="<?php echo htmlspecialchars($cover, ENT_QUOTES, 'UTF-8'); ?>" alt="" loading="lazy" decoding="async" fetchpriority="<?php echo $this->sequence === 1 ? 'high' : 'low'; ?>">
+                            <?php endif; ?>
                             <span class="card-open" aria-hidden="true"><?php echo renderIcon('arrow-up-right', 20); ?></span>
                             <div class="card-title">
                                 <div class="card-meta">

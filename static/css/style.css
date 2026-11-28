@@ -269,6 +269,11 @@ body.admin-editor-open { overflow: hidden; }
     background-size: cover;
     transition: border-color .28s ease, background-color .28s ease;
 }
+.card-image.has-cover { background-color: var(--ink); }
+.card-cover { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .36s ease; }
+.card-cover.is-loaded { opacity: 1; }
+.card-cover.is-cached { transition: none; }
+.card-cover[hidden] { display: none; }
 .card-image.is-placeholder {
     background-color: #fff;
     border: 1px solid #d9d9d9;
@@ -977,7 +982,8 @@ body.is-post .post-content img { cursor: zoom-in; }
     .card-image { height: 200px; }
     .card-image::after { background: transparent; }
     .card-title { padding-inline: 16px; }
-    .card-open { display: none; }
+    .card-open, .card-cover { display: none; }
+    .card-image.cover-pending { cursor: pointer; }
     body.is-home .post-grid { display: block; }
     body.is-home .grid-item { margin-bottom: 16px; }
     body.is-home .card-image, body.home-page-first .grid-item:first-child .card-image { height: 180px; background-image: none !important; }

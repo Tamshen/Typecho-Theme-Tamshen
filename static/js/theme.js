@@ -523,44 +523,86 @@
         }
     });
 
-    var pendingCovers = Array.prototype.slice.call(document.querySelectorAll('.card-image.cover-pending'));
+    var pendingCovers = Array.prototype.slice.call(document.querySelectorAll('.card-image.has-cover'));
+    var coverDesktop = window.matchMedia('(min-width: 769px)');
+    var coverObserver = null;
 
     function loadCardCover(card) {
-        var url = card.getAttribute('data-cover');
-        var cover = new Image();
+        var cover = card.querySelector('.card-cover[data-src]');
+        if (!cover) return;
+        var url = cover.getAttribute('data-src');
+        var settled = false;
+        var decoding = false;
+        var immediatelyAvailable = false;
 
         function keepPlaceholder() {
-            card.classList.remove('cover-pending');
-            card.removeAttribute('data-cover');
+            if (settled) return;
+            settled = true;
+            cover.hidden = true;
+            card.classList.remove('has-cover', 'cover-pending');
+            card.classList.add('is-placeholder', 'cover-error');
         }
-
-        cover.addEventListener('load', function () {
-            card.style.backgroundImage = 'url(' + JSON.stringify(url) + ')';
-            card.classList.remove('is-placeholder', 'cover-pending');
-            card.removeAttribute('data-cover');
-        });
-        cover.addEventListener('error', keepPlaceholder);
-        if (url) cover.src = url;
-        else keepPlaceholder();
+        function revealCover() {
+            if (settled) return;
+            settled = true;
+            // Timing information is exposed for same-origin images; opaque external timing
+            // must not be mistaken for a cache hit merely because transferSize is zero.
+            var timing = window.performance && window.performance.getEntriesByName
+                ? window.performance.getEntriesByName(cover.currentSrc || cover.src).slice(-1)[0] : null;
+            var cached = immediatelyAvailable || (timing && timing.transferSize === 0 && timing.decodedBodySize > 0);
+            if (cached) cover.classList.add('is-cached');
+            cover.classList.add('is-loaded');
+            card.classList.add('cover-ready');
+            card.classList.remove('cover-pending');
+        }
+        function decodeCover() {
+            if (decoding || settled) return;
+            decoding = true;
+            if (typeof cover.decode === 'function') {
+                cover.decode().then(revealCover, function () {
+                    if (cover.naturalWidth > 0) revealCover();
+                    else keepPlaceholder();
+                });
+            } else revealCover();
+        }
+        cover.addEventListener('load', decodeCover, { once: true });
+        cover.addEventListener('error', keepPlaceholder, { once: true });
+        cover.removeAttribute('data-src');
+        if (!url) {
+            keepPlaceholder();
+            return;
+        }
+        cover.src = url; // Reuse normal HTTP image caching, without storing image blobs in localStorage.
+        immediatelyAvailable = cover.complete && cover.naturalWidth > 0;
+        if (immediatelyAvailable) decodeCover();
     }
 
-    if (window.matchMedia('(max-width: 768px)').matches) {
-        pendingCovers.forEach(function (card) {
-            card.classList.remove('cover-pending');
-            card.removeAttribute('data-cover');
-        });
-    } else if ('IntersectionObserver' in window) {
-        var coverObserver = new IntersectionObserver(function (entries) {
+    if ('IntersectionObserver' in window) {
+        coverObserver = new IntersectionObserver(function (entries) {
+            if (!coverDesktop.matches) return;
             entries.forEach(function (entry) {
                 if (!entry.isIntersecting) return;
                 coverObserver.unobserve(entry.target);
                 loadCardCover(entry.target);
             });
-        }, { rootMargin: '320px 0px' });
-        pendingCovers.forEach(function (card) { coverObserver.observe(card); });
-    } else {
-        pendingCovers.forEach(loadCardCover);
+        }, { rootMargin: '240px 0px' });
     }
+    function observeCardCovers() {
+        pendingCovers.forEach(function (card) {
+            if (card.classList.contains('cover-error')) return;
+            // Preserve the existing text-only mobile design without destroying the image URL.
+            card.classList.toggle('is-placeholder', !coverDesktop.matches);
+            if (!coverDesktop.matches) {
+                if (coverObserver) coverObserver.unobserve(card);
+            } else if (card.querySelector('.card-cover[data-src]')) {
+                if (coverObserver) coverObserver.observe(card);
+                else loadCardCover(card);
+            }
+        });
+    }
+    observeCardCovers();
+    if (coverDesktop.addEventListener) coverDesktop.addEventListener('change', observeCardCovers);
+    else coverDesktop.addListener(observeCardCovers);
 
     if (toggle && nav) {
         function setMenu(open, restoreFocus) {
