@@ -27,15 +27,20 @@ register_shutdown_function(static function () use ($base) {
     if (function_exists('themeUpdateRemoveJob')) themeUpdateRemoveJob($base);
 });
 define('__TYPECHO_ROOT_DIR__', $base . '/public');
+define('__TYPECHO_THEME_DIR__', '/usr/themes');
 $_SERVER['DOCUMENT_ROOT'] = __TYPECHO_ROOT_DIR__;
 require $argv[1] . '/var/Typecho/Plugin.php';
-$root = __TYPECHO_ROOT_DIR__ . '/usr/themes/tamshen';
+$themeDirectory = __TYPECHO_ROOT_DIR__ . __TYPECHO_THEME_DIR__;
+$root = $themeDirectory . '/my-notes';
+$otherTheme = $themeDirectory . '/tamshen';
+mkdir($otherTheme, 0755, true);
 mkdir($root . '/function', 0755, true);
 copy(__DIR__ . '/../function/update.php', $root . '/function/update.php');
 require $root . '/function/update.php';
 
 $index = static fn (string $version) => "<?php\n/**\n * Test theme\n * @package Tamshen Blog\n * @version $version\n */\n";
 file_put_contents($root . '/index.php', $index('2.0.0'));
+file_put_contents($otherTheme . '/index.php', $index('2.0.0'));
 file_put_contents($root . '/config.php', '<?php return ["fixture" => true];');
 file_put_contents($root . '/old-file.txt', 'old version only');
 
@@ -84,6 +89,7 @@ themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch
 unlink($root . '/.git');
 symlink($root, dirname($root) . '/alias');
 themeUpdateTestAssert(themeUpdateBlockReason(dirname($root) . '/alias') !== null, 'symbolic link rejected');
+themeUpdateTestReject(static fn () => themeUpdateInstall($otherTheme, $release, $fetch), '无法确认当前主题');
 
 $candidate = themeUpdateWorkspace($root, false);
 themeUpdateTestAssert(!file_exists($candidate) && themeUpdateBlockReason($root) === null && !file_exists($candidate), 'checking does not create the workspace');
@@ -138,7 +144,8 @@ themeUpdateTestReject(static fn () => themeUpdateSwap($root, $root . '/staging/t
 themeUpdateTestAssert(themeUpdateLocalVersion($root) === '2.0.0', 'failed directory replacement restores the old theme');
 
 themeUpdateInstall($root, $release, $fetch);
-themeUpdateTestAssert(themeUpdateLocalVersion($root) === '2.0.1', 'installs the verified version');
+themeUpdateTestAssert(themeUpdateLocalVersion($root) === '2.0.1', 'installs the official ZIP into the renamed theme directory');
+themeUpdateTestAssert(themeUpdateLocalVersion($otherTheme) === '2.0.0', 'does not replace a neighboring theme named tamshen');
 $backups = glob($workspace . '/backup-*', GLOB_ONLYDIR);
 themeUpdateTestAssert(count($backups) === 1 && is_file($backups[0] . '/old-file.txt') && !file_exists($root . '/old-file.txt'), 'keeps a full backup instead of merging');
 themeUpdateTestAssert(!file_exists($root . '/config.php') && file_get_contents($backups[0] . '/config.php') === '<?php return ["fixture" => true];', 'does not migrate local config into the new theme');

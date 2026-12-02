@@ -168,8 +168,11 @@ function themeUpdateBlockReason(string $root): ?string
 {
     clearstatcache(true);
     $realRoot = realpath($root);
-    if (basename($root) !== 'tamshen' || is_link($root) || $realRoot !== $root || $realRoot !== dirname(__DIR__)) {
-        return '非标准安装目录或符号链接只支持检查版本，请手动更新。';
+    $themesDir = realpath(__TYPECHO_ROOT_DIR__ . __TYPECHO_THEME_DIR__);
+    // Only replace the loaded theme in Typecho's theme directory, regardless of its folder name.
+    if ($themesDir === false || $realRoot === false || is_link($root) || $realRoot !== $root
+        || dirname($realRoot) !== $themesDir || $realRoot !== dirname(__DIR__)) {
+        return '无法确认当前主题的真实安装目录，或路径包含符号链接，请手动更新。';
     }
     for ($dir = $realRoot; $dir !== dirname($dir); $dir = dirname($dir)) {
         if (file_exists($dir . '/.git') || is_link($dir . '/.git')) {
@@ -417,6 +420,7 @@ function themeUpdateInstall(string $root, array $release, ?callable $fetch = nul
         if (themeUpdateLocalVersion($root) !== $current) {
             throw new RuntimeException('主题版本在下载期间发生变化，未安装更新。');
         }
+        // 'tamshen' is the verified archive folder, not the live installation name.
         themeUpdateSwap($root, $job . '/tamshen', $work . '/backup-' . $current . '-'
             . gmdate('Ymd-His') . '-' . $suffix, $version);
     } finally {
