@@ -85,8 +85,16 @@ unlink($root . '/.git');
 symlink($root, dirname($root) . '/alias');
 themeUpdateTestAssert(themeUpdateBlockReason(dirname($root) . '/alias') !== null, 'symbolic link rejected');
 
+$candidate = themeUpdateWorkspace($root, false);
+themeUpdateTestAssert(!file_exists($candidate) && themeUpdateBlockReason($root) === null && !file_exists($candidate), 'checking does not create the workspace');
+$_SERVER['DOCUMENT_ROOT'] = dirname(__TYPECHO_ROOT_DIR__, 99);
+themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '私有更新位置');
+$_SERVER['DOCUMENT_ROOT'] = __TYPECHO_ROOT_DIR__;
 $workspace = themeUpdateWorkspace($root);
 themeUpdateTestAssert(!themeUpdateWithin($workspace, __TYPECHO_ROOT_DIR__), 'backup outside document root');
+mkdir($workspace . '/install.lock');
+themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '可写的普通文件');
+rmdir($workspace . '/install.lock');
 $lock = fopen($workspace . '/install.lock', 'c');
 flock($lock, LOCK_EX);
 themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '已有主题更新');
@@ -95,8 +103,31 @@ fclose($lock);
 themeUpdateTestReject(static fn () => themeUpdateInstall($root, array_replace($release, ['digest' => str_repeat('0', 64)]), $fetch), 'SHA-256 校验失败');
 themeUpdateTestAssert(themeUpdateLocalVersion($root) === '2.0.0', 'checksum failure leaves existing version intact');
 
+$parent = dirname($root);
+chmod($parent, 0555);
+clearstatcache(true, $parent);
+try {
+    if (!is_writable($parent)) {
+        themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '不可写');
+    }
+} finally {
+    chmod($parent, 0755);
+}
+$abortMode = ignore_user_abort();
+$interrupted = static function (string $url, $stream) use ($archive): void {
+    themeUpdateTestAssert((bool) ignore_user_abort(), 'client disconnect cannot abort active install');
+    fwrite($stream, substr(file_get_contents($archive), 0, 32));
+    throw new RuntimeException('fixture download interrupted');
+};
+themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $interrupted), 'fixture download interrupted');
+themeUpdateTestAssert(ignore_user_abort() === $abortMode && glob($workspace . '/job-*') === [], 'interrupted download restores request mode and clears staging');
+
 $bad = $base . '/bad.zip';
 $createZip($bad, 'not-tamshen/extra.txt');
+$invalidRelease = array_replace($release, ['digest' => hash_file('sha256', $bad)]);
+$badFetch = static function (string $url, $stream) use ($bad): void { fwrite($stream, file_get_contents($bad)); };
+themeUpdateTestReject(static fn () => themeUpdateInstall($root, $invalidRelease, $badFetch), '无效或重复');
+themeUpdateTestAssert(themeUpdateLocalVersion($root) === '2.0.0' && is_file($root . '/old-file.txt') && glob($workspace . '/job-*') === [], 'partial extraction only touched disposable staging');
 themeUpdateTestReject(static fn () => themeUpdateExtract($bad, $base . '/bad-stage'), '无效或重复');
 $createZip($bad, 'tamshen/link', true);
 themeUpdateTestReject(static fn () => themeUpdateExtract($bad, $base . '/link-stage'), '符号链接');

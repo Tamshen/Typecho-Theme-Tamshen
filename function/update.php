@@ -159,7 +159,7 @@ function themeUpdateIsMounted(string $root): bool
     foreach ($lines as $line) {
         $mount = explode(' ', $line, 6)[4] ?? '';
         $mount = preg_replace_callback('/\\\\([0-7]{3})/', static fn ($match) => chr(octdec($match[1])), $mount);
-        if ($mount === $root) return true;
+        if (themeUpdateWithin($mount, $root)) return true;
     }
     return false;
 }
@@ -168,7 +168,7 @@ function themeUpdateBlockReason(string $root): ?string
 {
     clearstatcache(true);
     $realRoot = realpath($root);
-    if (basename($root) !== 'tamshen' || is_link($root) || $realRoot !== dirname(__DIR__)) {
+    if (basename($root) !== 'tamshen' || is_link($root) || $realRoot !== $root || $realRoot !== dirname(__DIR__)) {
         return '非标准安装目录或符号链接只支持检查版本，请手动更新。';
     }
     for ($dir = $realRoot; $dir !== dirname($dir); $dir = dirname($dir)) {
@@ -181,7 +181,18 @@ function themeUpdateBlockReason(string $root): ?string
         || !is_writable($realRoot) || !is_writable(dirname($realRoot))) {
         return '主题目录或其上级不可写，请从部署端更新。';
     }
-    if (!class_exists('ZipArchive')) return '服务器未启用 PHP ZipArchive，只支持检查版本。';
+    if (!class_exists('ZipArchive') || !method_exists('ZipArchive', 'open')
+        || !method_exists('ZipArchive', 'getStream') || !method_exists('ZipArchive', 'getExternalAttributesIndex')) {
+        return '服务器未启用可用的 PHP ZipArchive，不能在线安装，请手动更新。';
+    }
+    foreach (['mkdir', 'rename', 'chmod', 'flock', 'unlink', 'rmdir', 'ignore_user_abort', 'register_shutdown_function'] as $function) {
+        if (!function_exists($function)) return '服务器禁用了 PHP ' . $function . '，不能在线安装，请手动更新。';
+    }
+    try {
+        themeUpdateLockPath(themeUpdateWorkspace($realRoot, false));
+    } catch (RuntimeException $error) {
+        return $error->getMessage();
+    }
     return null;
 }
 
@@ -190,29 +201,44 @@ function themeUpdateWithin(string $path, string $parent): bool
     return $path === $parent || str_starts_with($path, rtrim($parent, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR);
 }
 
-function themeUpdateWorkspace(string $root): string
+function themeUpdateWorkspace(string $root, bool $create = true): string
 {
-    $public = realpath(__TYPECHO_ROOT_DIR__);
-    $document = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __TYPECHO_ROOT_DIR__);
-    $site = stat($root);
+    $public = @realpath(__TYPECHO_ROOT_DIR__);
+    $document = @realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __TYPECHO_ROOT_DIR__);
+    $site = @stat($root);
     if ($public === false || $document === false || $site === false) {
         throw new RuntimeException('无法确认网站公开目录或主题文件系统。');
     }
     $name = '.tamshen-update-' . substr(hash('sha256', $root), 0, 16);
     foreach (array_unique([dirname($document), dirname($public), sys_get_temp_dir()]) as $base) {
-        $base = realpath($base);
+        $base = @realpath($base);
         if ($base === false) continue;
         $work = $base . DIRECTORY_SEPARATOR . $name;
         if (themeUpdateWithin($work, $public) || themeUpdateWithin($work, $document)) continue;
         $baseStat = @stat($base);
         if ($baseStat === false || $baseStat['dev'] !== $site['dev']) continue;
-        if (!is_dir($work)) @mkdir($work, 0700);
+        if (is_link($work)) continue;
+        if (!file_exists($work)) {
+            if (!is_writable($base)) continue;
+            if (!$create) return $work;
+            @mkdir($work, 0700);
+        }
         clearstatcache(true, $work);
         if (is_link($work) || !is_dir($work) || !is_writable($work) || (fileperms($work) & 0077) !== 0) continue;
         $workStat = @stat($work);
-        if ($workStat !== false && $workStat['dev'] === $site['dev']) return $work;
+        if ($workStat !== false && $workStat['dev'] === $site['dev']
+            && (!function_exists('posix_geteuid') || $workStat['uid'] === posix_geteuid())) return $work;
     }
     throw new RuntimeException('找不到与主题同一文件系统、且位于网站公开目录之外的私有更新位置，请手动更新。');
+}
+
+function themeUpdateLockPath(string $work): string
+{
+    $lock = $work . '/install.lock';
+    if (is_link($lock) || (file_exists($lock) && (!is_file($lock) || !is_writable($lock)))) {
+        throw new RuntimeException('主题更新锁不是可写的普通文件，不能在线安装。');
+    }
+    return $lock;
 }
 
 function themeUpdateExtract(string $file, string $stage): void
@@ -292,17 +318,32 @@ function themeUpdateValidate(string $root, string $version): void
 function themeUpdateSwap(string $root, string $staged, string $backup, string $version): void
 {
     themeUpdateValidate($staged, $version);
-    if (!@rename($root, $backup)) throw new RuntimeException('无法备份当前主题目录，未安装更新。');
+    if (file_exists($backup) || is_link($backup)) throw new RuntimeException('备份目录已存在，未安装更新。');
+    $settled = false;
+    // Catch a PHP shutdown between the two renames. Never replace an existing live directory here.
+    register_shutdown_function(static function () use ($root, $backup, &$settled): void {
+        if ($settled) return;
+        clearstatcache(true);
+        if (!file_exists($root) && !is_link($root) && is_dir($backup) && !@rename($backup, $root)) {
+            error_log('Tamshen update shutdown recovery failed. Original directory: ' . $backup);
+        }
+    });
+    if (!@rename($root, $backup)) {
+        $settled = true;
+        throw new RuntimeException('无法备份当前主题目录，未安装更新。');
+    }
     try {
         if (!@rename($staged, $root)) throw new RuntimeException('无法安装新版主题，已恢复原版本。');
         clearstatcache(true);
         themeUpdateValidate($root, $version);
+        $settled = true;
     } catch (Throwable $error) {
         clearstatcache(true);
         if ((is_dir($root) && !@rename($root, $staged)) || !@rename($backup, $root)) {
             error_log('Tamshen update rollback failed. Original theme backup: ' . $backup);
             throw new RuntimeException('更新失败且未能自动回滚，请根据服务器日志手动恢复主题目录。', 0, $error);
         }
+        $settled = true;
         throw new RuntimeException('更新未通过安装复核，已恢复原版本。', 0, $error);
     }
 
@@ -338,9 +379,11 @@ function themeUpdateInstall(string $root, array $release, ?callable $fetch = nul
     if ($reason !== null) throw new RuntimeException($reason);
     $root = realpath($root);
     $work = themeUpdateWorkspace($root);
-    $lock = @fopen($work . '/install.lock', 'c');
+    $lock = @fopen(themeUpdateLockPath($work), 'c');
     if ($lock === false) throw new RuntimeException('无法创建主题更新锁。');
     $job = null;
+    // Closing the settings page must not interrupt the server while it is switching directories.
+    $previousAbort = ignore_user_abort(true);
 
     try {
         if (!flock($lock, LOCK_EX | LOCK_NB)) throw new RuntimeException('已有主题更新正在运行，请稍后重试。');
@@ -383,6 +426,7 @@ function themeUpdateInstall(string $root, array $release, ?callable $fetch = nul
             error_log('Tamshen update temporary cleanup failed: ' . $error->getMessage());
         } finally {
             fclose($lock);
+            ignore_user_abort((bool) $previousAbort);
         }
     }
 }
