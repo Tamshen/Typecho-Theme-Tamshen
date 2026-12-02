@@ -1,4 +1,23 @@
+# Local tooling and generated release output
 .DS_Store
-**/.DS_Store
-tools/node_modules/
+Thumbs.db
+/.claude/
+/.idea/
+/.vscode/
+node_modules/
 /dist/
+/static/css/style.min.css
+/static/js/theme.min.js
+
+# Site-local configuration and data
+/config.php
+/data/
+/tmp/
+.env
+.env.*
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.zip

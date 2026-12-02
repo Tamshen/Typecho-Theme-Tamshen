@@ -20,10 +20,14 @@ function getThemeVersion(): string
 
 function themeConfig($form)
 {
+    require_once __DIR__ . '/function/settings.php';
+    $savingForm = themeSettingsRequestAction() === null;
+
     $logoUrl = new \Typecho\Widget\Helper\Form\Element\Text(
         'logoUrl', null, null, _t('导航 Logo'), _t('留空时显示站点标题。')
     );
-    $form->addInput($logoUrl->addRule('url', _t('请填写正确的 URL 地址')));
+    if ($savingForm) $logoUrl->addRule('url', _t('请填写正确的 URL 地址'));
+    $form->addInput($logoUrl);
 
     $homeKicker = new \Typecho\Widget\Helper\Form\Element\Text(
         'homeKicker', null, 'Hello World / Latest', _t('首页导语标签'), _t('显示在首页主标题上方。')
@@ -38,7 +42,8 @@ function themeConfig($form)
     $defaultCover = new \Typecho\Widget\Helper\Form\Element\Text(
         'defaultCover', null, null, _t('默认文章封面'), _t('文章没有 cover/thumb 字段和正文图片时使用。')
     );
-    $form->addInput($defaultCover->addRule('url', _t('请填写正确的 URL 地址')));
+    if ($savingForm) $defaultCover->addRule('url', _t('请填写正确的 URL 地址'));
+    $form->addInput($defaultCover);
 
     $footerSince = new \Typecho\Widget\Helper\Form\Element\Text(
         'footerSince', null, '2017', _t('版权起始年份'), _t('例如 2017。')
@@ -89,119 +94,26 @@ function themeConfig($form)
     );
     $form->addInput($socialLinks);
 
-    $configAction = new \Typecho\Widget\Helper\Form\Element\Hidden(
-        'themeConfigAction', null, ''
-    );
-    $form->addInput($configAction);
-
-    $backupConfig = new \Typecho\Widget\Helper\Form\Element\Submit(
-        'backupThemeConfig', null, _t('备份配置')
-    );
-    $backupConfig->input->setAttribute('class', 'btn');
-    $backupConfig->input->setAttribute('formnovalidate', 'formnovalidate');
-    $backupConfig->input->setAttribute(
-        'onclick',
-        "this.form.elements['themeConfigAction'].value='backup'"
-    );
-    $form->addInput($backupConfig);
-
-    $restoreConfig = new \Typecho\Widget\Helper\Form\Element\Submit(
-        'restoreThemeConfig', null, _t('恢复配置')
-    );
-    $restoreConfig->input->setAttribute('class', 'btn');
-    $restoreConfig->input->setAttribute('formnovalidate', 'formnovalidate');
-    $restoreConfig->input->setAttribute(
-        'onclick',
-        "if (!confirm('确定从 config.php 恢复主题配置吗？当前数据库设置将被覆盖。')) return false; this.form.elements['themeConfigAction'].value='restore'"
-    );
-    $form->addInput($restoreConfig);
-}
-
-function getThemeSettingKeys(): array
-{
-    return array(
-        'logoUrl',
-        'homeKicker',
-        'homeIntroTitle',
-        'defaultCover',
-        'footerSince',
-        'showThemeCredit',
-        'enableCodeHighlight',
-        'enableMermaid',
-        'useVendorCdn',
-        'socialLinks'
-    );
-}
-
-function filterThemeSettings(array $settings): array
-{
-    return array_intersect_key($settings, array_flip(getThemeSettingKeys()));
-}
-
-function writeThemeConfigBackup(array $settings): void
-{
-    $path = __DIR__ . '/config.php';
-    $content = "<?php\nif (!defined('__TYPECHO_ROOT_DIR__')) exit;\n\nreturn "
-        . var_export(filterThemeSettings($settings), true) . ";\n";
-    $temporary = tempnam(__DIR__, '.tamshen-config-');
-    if ($temporary === false || file_put_contents($temporary, $content, LOCK_EX) === false) {
-        if ($temporary && file_exists($temporary)) unlink($temporary);
-        throw new \Typecho\Widget\Exception(_t('主题配置备份无法写入，请检查主题目录权限'));
+    if (defined('__TYPECHO_ADMIN__') && __TYPECHO_ADMIN__) {
+        themeSettingsAddControls($form);
     }
-    @chmod($temporary, 0644);
-    if (!rename($temporary, $path)) {
-        unlink($temporary);
-        throw new \Typecho\Widget\Exception(_t('主题配置备份无法替换，请检查 config.php 权限'));
-    }
-}
-
-function readThemeConfigBackup(): array
-{
-    $path = __DIR__ . '/config.php';
-    if (!is_file($path) || !is_readable($path)) return array();
-    $settings = require $path;
-    if (!is_array($settings)) return array();
-    return filterThemeSettings($settings);
-}
-
-function persistThemeSettings(array $settings): void
-{
-    $db = \Typecho\Db::get();
-    $theme = basename(__DIR__);
-    $name = 'theme:' . $theme;
-    $rows = $db->fetchAll($db->select()->from('table.options')
-        ->where('name = ?', $name)->where('user = ?', 0));
-    $value = json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-    if (empty($rows)) {
-        $db->query($db->insert('table.options')->rows(array(
-            'name' => $name,
-            'value' => $value,
-            'user' => 0
-        )));
-        return;
-    }
-    $db->query($db->update('table.options')->rows(array('value' => $value))
-        ->where('name = ?', $name)->where('user = ?', 0));
 }
 
 function themeConfigHandle(array $settings, bool $isInit): void
 {
-    $action = !$isInit && isset($settings['themeConfigAction'])
-        ? (string) $settings['themeConfigAction'] : '';
-    $backup = $action === 'backup';
-    $restore = $action === 'restore';
-
-    if ($restore) {
-        $settings = readThemeConfigBackup();
-        if (!$settings) throw new \Typecho\Widget\Exception(_t('config.php 中没有可恢复的主题配置'));
-        persistThemeSettings($settings);
+    require_once __DIR__ . '/function/settings.php';
+    if ($isInit) {
+        themeSettingsWrite('active', array_replace($settings, themeSettingsRead('last')));
         return;
     }
 
-    $settings = filterThemeSettings($settings);
-    persistThemeSettings($settings);
-    if ($backup) writeThemeConfigBackup($settings);
+    $action = themeSettingsRequestAction();
+    if ($action !== null) {
+        themeSettingsHandleManual($action);
+        return;
+    }
+
+    themeSettingsSave($settings);
 }
 
 function themePageFields($layout)

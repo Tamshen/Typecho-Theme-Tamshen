@@ -8,7 +8,7 @@
 - `post.php`、`page.php`、`404.php`：文章、独立页面与错误页面。
 - `page-archives.php`、`page-links.php`：自定义页面模板。
 - `header.php`、`footer.php`、`sidebar.php`、`comments.php`：公共界面。
-- `functions.php`、`config.php`：主题钩子与配置；可复用辅助逻辑放在 `function/`。
+- `functions.php`：主题钩子与设置表单；可复用辅助逻辑放在 `function/`。
 
 前端资源位于 `static/css/` 和 `static/js/`。Typecho 从 `index.php` 文件头读取主题元数据，`screenshot.png` 是后台预览图。Node.js 构建工具位于 `tools/`。
 
@@ -41,10 +41,12 @@ PHP 模板无需编译。CSS 和 JavaScript 的压缩仅用于发布。
 - PHP、JavaScript 和展开的 CSS 代码块使用四空格缩进。
 - PHP 函数的左花括号另起一行；控制语句的左花括号与语句同行。
 - 仅在当前文件已经使用短数组语法时继续使用。
-- 可复用 PHP 辅助函数统一添加 `tamshen` 前缀，例如 `tamshenCover`。
+- 新增的可复用 PHP 辅助函数统一添加 `theme` 前缀，例如 `themeLikeVisitor`。已有 `tamshen` 前缀的历史函数不在无关功能改动中批量重命名。
+- 新增功能的 Cookie、请求参数、数据表后缀等内部标识统一使用 `theme_` 前缀，不使用主题名称作为前缀。
 - CSS 类名和资源文件名使用 kebab-case。
 - JavaScript 保持现有的无依赖写法，并通过 `tools/` 中的构建工具转换到项目声明的浏览器基线。
 - 根据输出上下文使用 `htmlspecialchars` 转义内容，验证外部 URL，并优先使用 Typecho API，避免直接访问数据库。
+- 数据库读写必须使用 Typecho 原生数据库 API 和查询构造器，不拼接或手写原始 SQL，不自行建表或改表，保持多数据库适配。
 
 ## 界面与图标
 
