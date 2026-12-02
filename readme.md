@@ -25,6 +25,19 @@
 
 主题优先加载 `style.min.css` 和 `theme.min.js`；发布包已经包含压缩资源，无需在服务器安装 Node.js。
 
+## 推荐搭配：TypechoPro
+
+Tamshen 可以独立使用。如果你经常在前台编辑文章，或想给登录和评论加上本地验证码，推荐搭配 [TypechoPro](https://github.com/Tamshen/Typecho-Plugin-TypechoPro)。它把两项功能放在同一个插件设置页，**各自独立开关，默认关闭**。
+
+| 模块 | 搭配 Tamshen 可以做什么 |
+| :--- | :--- |
+| **前台编辑工具栏** | 登录后，页面顶部显示全宽工具栏，可进入后台、撰写文章，或在当前文章和独立页面打开 Typecho 原生编辑器。Tamshen 会让站点导航避开工具栏，访客不会看到工具栏。 |
+| **SVG 验证码** | 可为后台登录、文章评论或两者添加验证码。支持字母数字和数学题，图片由站点本机生成，不依赖外部验证码服务。 |
+
+从 [TypechoPro 发布页](https://github.com/Tamshen/Typecho-Plugin-TypechoPro/releases) 下载安装包。在 Typecho 后台启用插件后，进入 **控制台 → 插件 → TypechoPro → 设置**，开启需要的模块并保存。只想用工具栏，无需开启验证码。插件的截图和使用说明见 [TypechoPro README](https://github.com/Tamshen/Typecho-Plugin-TypechoPro#readme)。
+
+**从 2.1.x 升级？** Tamshen 2.2.0 不再内置前台工具栏和编辑弹窗。要保留这项体验，请开启 TypechoPro 的工具栏模块；不开启时，主题不预留顶部空间。原有后台编辑入口、浏览量和点赞字段不受影响。
+
 ## 主题设置
 
 - 导航 Logo：留空时显示站点标题。

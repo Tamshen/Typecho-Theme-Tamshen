@@ -1,13 +1,9 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 if ($this->is('post')) recordPostView($this);
-$adminToolbar = tamshenGetAdminToolbar($this);
-if ($adminToolbar) {
-    header('Cache-Control: private, no-store, max-age=0');
-}
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN"<?php if ($adminToolbar): ?> class="has-admin-toolbar"<?php endif; ?>>
+<html lang="zh-CN">
 <head>
     <meta charset="<?php $this->options->charset(); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
@@ -18,45 +14,6 @@ if ($adminToolbar) {
     <?php $this->header('generator=&template=&pingback=&xmlrpc=&wlw='); ?>
 </head>
 <body class="page-entering <?php echo getBodyClass($this); ?>">
-<?php if ($adminToolbar): ?>
-<nav class="admin-toolbar" aria-label="站点管理">
-    <div class="admin-toolbar-inner site-width">
-        <div class="admin-toolbar-actions">
-            <?php foreach ($adminToolbar['links'] as $adminLink): ?>
-                <a href="<?php echo htmlspecialchars($adminLink['url'], ENT_QUOTES, 'UTF-8'); ?>"<?php if (!empty($adminLink['editor'])): ?> data-admin-edit aria-haspopup="dialog" aria-controls="admin-editor"<?php endif; ?>>
-                    <span class="admin-toolbar-full-label"><?php echo htmlspecialchars($adminLink['label'], ENT_QUOTES, 'UTF-8'); ?></span>
-                    <span class="admin-toolbar-compact-label"><?php echo htmlspecialchars($adminLink['compactLabel'], ENT_QUOTES, 'UTF-8'); ?></span>
-                </a>
-            <?php endforeach; ?>
-        </div>
-        <div class="admin-toolbar-account">
-            <a class="admin-toolbar-profile" href="<?php echo htmlspecialchars($adminToolbar['profileUrl'], ENT_QUOTES, 'UTF-8'); ?>" title="<?php echo htmlspecialchars($adminToolbar['userName'], ENT_QUOTES, 'UTF-8'); ?>">
-                <span class="admin-toolbar-full-label"><?php echo htmlspecialchars($adminToolbar['userName'], ENT_QUOTES, 'UTF-8'); ?></span>
-                <span class="admin-toolbar-compact-label">账户</span>
-            </a>
-            <a href="<?php echo htmlspecialchars($adminToolbar['logoutUrl'], ENT_QUOTES, 'UTF-8'); ?>">退出</a>
-        </div>
-    </div>
-</nav>
-<?php if ($adminToolbar['editUrl'] !== ''): ?>
-<dialog class="admin-editor" id="admin-editor" data-admin-editor data-lenis-prevent aria-labelledby="admin-editor-title" aria-describedby="admin-editor-help">
-    <header class="admin-editor-header">
-        <div class="admin-editor-heading">
-            <h2 id="admin-editor-title"><?php echo htmlspecialchars($adminToolbar['editLabel'], ENT_QUOTES, 'UTF-8'); ?></h2>
-            <p id="admin-editor-help">关闭后保留编辑状态；保存后点击“刷新预览”。</p>
-        </div>
-        <div class="admin-editor-actions">
-            <a href="<?php echo htmlspecialchars($adminToolbar['editUrl'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer">新窗口打开</a>
-            <button type="button" data-admin-editor-refresh>刷新预览</button>
-            <button type="button" data-admin-editor-close autofocus>关闭</button>
-        </div>
-    </header>
-    <div class="admin-editor-body" data-admin-editor-body>
-        <p class="admin-editor-status" data-admin-editor-status role="status" hidden>正在加载后台编辑器…</p>
-    </div>
-</dialog>
-<?php endif; ?>
-<?php endif; ?>
 <script>
 window.__pageLoaderStartedAt = window.performance ? window.performance.now() : Date.now();
 try {

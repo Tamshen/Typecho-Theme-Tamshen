@@ -52,7 +52,9 @@
     --hover: #86a6df;
     --site-width: 1200px;
     --reading-width: 800px;
-    --admin-toolbar-height: 0px;
+    /* Optional Typecho Toolbar plugin: it reserves its own space. */
+    --typecho-toolbar-placement: fixed;
+    --admin-toolbar-height: var(--typecho-toolbar-offset, 0px);
     --font-sans: "SF Pro Text", "Inter", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
     --font-serif: "Iowan Old Style", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
     --font-mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
@@ -60,11 +62,9 @@
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(88px + var(--admin-toolbar-height)); scroll-behavior: smooth; }
-html.has-admin-toolbar { --admin-toolbar-height: 40px; }
 html.lenis { scroll-behavior: auto; }
 body {
     margin: 0;
-    padding-top: var(--admin-toolbar-height);
     color: var(--ink);
     background: var(--paper);
     font-family: var(--font-sans);
@@ -96,33 +96,6 @@ button { margin: 0; color: inherit; appearance: none; -webkit-appearance: none; 
 .carbon-icon { display: block; flex: 0 0 auto; }
 .visually-hidden { position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
 .site-width { width: min(var(--site-width), 100%); margin-inline: auto; }
-
-.admin-toolbar { position: fixed; z-index: 1050; top: 0; right: 0; left: 0; height: var(--admin-toolbar-height); background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1.4; }
-.admin-toolbar-inner { display: flex; height: 100%; padding-inline: 0; align-items: stretch; justify-content: space-between; gap: 16px; }
-.admin-toolbar-actions, .admin-toolbar-account { display: flex; min-width: 0; align-items: stretch; }
-.admin-toolbar-actions { flex-shrink: 0; }
-.admin-toolbar a { display: flex; min-width: 0; padding-inline: 12px; align-items: center; color: inherit; white-space: nowrap; transition: background-color .15s ease; }
-.admin-toolbar a:hover, .admin-toolbar a:active { background: #414141; }
-.admin-toolbar a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.admin-toolbar-profile { max-width: 180px; }
-.admin-toolbar-profile .admin-toolbar-full-label { overflow: hidden; text-overflow: ellipsis; }
-.admin-toolbar-compact-label { display: none; }
-body.admin-editor-open { overflow: hidden; }
-.admin-editor:not([open]) { display: none; }
-.admin-editor[open] { display: flex; flex-direction: column; width: min(1200px, 96vw); max-width: 96vw; height: 92vh; height: 92dvh; max-height: 92vh; max-height: 92dvh; margin: auto; padding: 0; border: 1px solid var(--line); color: var(--ink); background: var(--paper); }
-.admin-editor::backdrop { background: rgba(20, 20, 20, .4); }
-.admin-editor-header { display: flex; flex-wrap: wrap; padding: 12px 16px; align-items: center; gap: 8px 16px; border-bottom: 1px solid var(--line); }
-.admin-editor-heading { flex: 1; min-width: 180px; }
-.admin-editor-heading h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.admin-editor-heading p { margin: 4px 0 0; color: #666; font-size: 13px; }
-.admin-editor-actions { display: flex; flex: none; align-items: center; gap: 4px; }
-.admin-editor-actions a, .admin-editor-actions button { display: inline-flex; min-height: 40px; padding: 0 10px; align-items: center; border: 0; color: var(--ink); background: transparent; font-size: 13px; white-space: nowrap; cursor: pointer; }
-.admin-editor-actions a:hover, .admin-editor-actions button:hover { background: #f2f2f2; }
-.admin-editor-actions :focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-.admin-editor-body { position: relative; flex: 1; min-height: 0; }
-.admin-editor-frame { display: block; width: 100%; height: 100%; border: 0; background: #f6f6f3; }
-.admin-editor-status { position: absolute; z-index: 1; top: 0; right: 0; left: 0; margin: 0; padding: 12px 16px; background: var(--paper); font-size: 14px; }
-.admin-editor-status[hidden] { display: none; }
 
 .site-menu {
     position: fixed;
@@ -207,8 +180,6 @@ body.admin-editor-open { overflow: hidden; }
 .search-form input::-webkit-search-cancel-button { display: none; }
 
 @media (min-width: 769px) {
-    .admin-toolbar-actions > a:first-child { padding-left: 0; }
-    .admin-toolbar-account > a:last-child { padding-right: 0; }
     .primary-nav a:hover::after { opacity: .32; transform: translateX(-50%) scaleX(1); }
     .primary-nav a.active:hover::after { opacity: 1; }
 }
@@ -895,16 +866,6 @@ body.is-post .post-content img { cursor: zoom-in; }
 }
 
 @media (max-width: 768px) {
-    html.has-admin-toolbar { --admin-toolbar-height: 44px; }
-    .admin-toolbar-inner { padding-inline: 8px; gap: 8px; }
-    .admin-toolbar a { padding-inline: 8px; }
-    .admin-toolbar-full-label { display: none; }
-    .admin-toolbar-compact-label { display: inline; }
-    .admin-editor[open] { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; margin: 0; border: 0; }
-    .admin-editor-header { padding: 12px; }
-    .admin-editor-heading { flex-basis: 100%; }
-    .admin-editor-actions { width: 100%; justify-content: flex-end; }
-    .admin-editor-actions a, .admin-editor-actions button { min-height: 44px; }
     .site-menu, .menu-bar, .menu-inner { height: 64px; }
     .menu-inner { position: relative; }
     .site-logo { position: absolute; z-index: 2; top: 21px; left: 50%; width: auto; max-width: 180px; transform: translateX(-50%); }
