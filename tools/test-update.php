@@ -23,8 +23,12 @@ function themeUpdateTestReject(callable $run, string $message): void
 
 $base = realpath(sys_get_temp_dir()) . '/tamshen-test-' . bin2hex(random_bytes(8));
 mkdir($base, 0700);
-register_shutdown_function(static function () use ($base) {
-    if (function_exists('themeUpdateRemoveJob')) themeUpdateRemoveJob($base);
+$workspace = null;
+register_shutdown_function(static function () use ($base, &$workspace) {
+    if (function_exists('themeUpdateRemoveJob')) {
+        if ($workspace !== null) themeUpdateRemoveJob($workspace);
+        themeUpdateRemoveJob($base);
+    }
 });
 define('__TYPECHO_ROOT_DIR__', $base . '/public');
 define('__TYPECHO_THEME_DIR__', '/usr/themes');
@@ -92,10 +96,17 @@ themeUpdateTestAssert(themeUpdateBlockReason(dirname($root) . '/alias') !== null
 themeUpdateTestReject(static fn () => themeUpdateInstall($otherTheme, $release, $fetch), '无法确认当前主题');
 
 $candidate = themeUpdateWorkspace($root, false);
+themeUpdateTestAssert(dirname($candidate) === realpath(sys_get_temp_dir()), 'uses only the PHP default temporary directory');
 themeUpdateTestAssert(!file_exists($candidate) && themeUpdateBlockReason($root) === null && !file_exists($candidate), 'checking does not create the workspace');
-$_SERVER['DOCUMENT_ROOT'] = dirname(__TYPECHO_ROOT_DIR__, 99);
-themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '私有更新位置');
+$_SERVER['DOCUMENT_ROOT'] = realpath(sys_get_temp_dir());
+themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '位于网站公开目录内');
 $_SERVER['DOCUMENT_ROOT'] = __TYPECHO_ROOT_DIR__;
+symlink($base, $candidate);
+try {
+    themeUpdateTestReject(static fn () => themeUpdateInstall($root, $release, $fetch), '私有更新位置');
+} finally {
+    unlink($candidate);
+}
 $workspace = themeUpdateWorkspace($root);
 themeUpdateTestAssert(!themeUpdateWithin($workspace, __TYPECHO_ROOT_DIR__), 'backup outside document root');
 mkdir($workspace . '/install.lock');

@@ -4,7 +4,7 @@
  *
  * @package Tamshen Blog
  * @author Dalton
- * @version 2.2.1
+ * @version 2.2.2
  * @link https://tamshen.com
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
