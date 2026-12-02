@@ -15,6 +15,7 @@ function renderIcon(string $name, int $size = 20): string
         'search' => '<circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m11.2 11.2 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.3"/>',
         'tag' => '<path d="M2.5 3h5l8 8-4.5 4.5-8-8ZM6 6h.01" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="square" stroke-linejoin="miter"/>',
         'view' => '<path d="M1.5 9s2.7-4.5 7.5-4.5S16.5 9 16.5 9 13.8 13.5 9 13.5 1.5 9 1.5 9Z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="9" cy="9" r="2" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+        'heart' => '<path d="M9 15.3 2.6 9a3.7 3.7 0 0 1 5.2-5.2L9 5l1.2-1.2A3.7 3.7 0 0 1 15.4 9Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
         'up' => '<path d="M9 16V2M4.5 6.5 9 2l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/>'
     );
     if (!isset($icons[$name])) return '';

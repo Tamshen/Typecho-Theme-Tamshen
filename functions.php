@@ -7,6 +7,12 @@ require_once __DIR__ . '/function/icons.php';
 require_once __DIR__ . '/function/comments.php';
 require_once __DIR__ . '/function/admin.php';
 require_once __DIR__ . '/function/links.php';
+require_once __DIR__ . '/function/likes.php';
+
+function themeInit(\Widget\Archive $archive)
+{
+    themeHandlePostLike($archive);
+}
 
 function getThemeVersion(): string
 {
@@ -136,4 +142,13 @@ function themeFields($layout)
     tamshenPrepareAdminField($views);
     $layout->addItem($views);
 
+    $likes = new \Typecho\Widget\Helper\Form\Element\Number(
+        'theme_likes', null, 0, _t('点赞数'),
+        _t('文章点赞次数，由访客点赞自动更新，也可以手动修正。')
+    );
+    $likes->input->setAttribute('min', 0);
+    $likes->input->setAttribute('step', 1);
+    $likes->input->setAttribute('inputmode', 'numeric');
+    tamshenPrepareAdminField($likes);
+    $layout->addItem($likes);
 }

@@ -527,6 +527,16 @@ body.is-home .is-placeholder .card-title p { color: var(--muted); }
 .post-header h1 { margin: 0 auto 22px; font-family: var(--font-serif); font-size: 36px; font-weight: 500; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
 .post-byline { font-size: 12px; letter-spacing: 0; text-transform: capitalize; }
 .post-byline a:hover { color: var(--hover); }
+.post-stat { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; white-space: nowrap; }
+.post-like { display: inline-block; margin: 0; vertical-align: middle; }
+.post-like-button[aria-pressed="true"] .carbon-icon path { fill: currentColor; }
+.post-like-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; margin: -12px 0; padding: 12px 2px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; line-height: inherit; vertical-align: baseline; cursor: pointer; font-variant-numeric: tabular-nums; }
+.post-like-button:hover:not(:disabled) { color: var(--hover); text-decoration: underline; text-underline-offset: 4px; }
+.post-like-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.post-like-button[aria-pressed="true"] { font-weight: 600; cursor: default; }
+.post-like-button[aria-busy="true"] { opacity: .6; cursor: wait; }
+.post-like-button:disabled:not([aria-pressed="true"]):not([aria-busy="true"]) { cursor: not-allowed; }
+.post-like-feedback { margin: 14px 0 0; font-size: 12px; line-height: 1.6; }
 .page-header { margin-bottom: 44px; }
 .post-toc {
     position: fixed;

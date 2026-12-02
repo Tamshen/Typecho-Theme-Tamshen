@@ -523,6 +523,56 @@
         }
     });
 
+    var likeForm = document.querySelector('[data-post-like]');
+    if (likeForm && window.fetch && window.AbortController) {
+        var likeButton = likeForm.querySelector('button');
+        var likeFeedback = document.querySelector('[data-like-feedback]');
+        var likeBusy = false;
+        likeForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (likeBusy || likeButton.disabled) return;
+            likeBusy = true;
+            likeButton.disabled = true;
+            likeButton.setAttribute('aria-busy', 'true');
+            likeFeedback.textContent = '';
+            likeFeedback.classList.add('visually-hidden');
+            var controller = new AbortController();
+            var timeout = window.setTimeout(function () { controller.abort(); }, 12000);
+            fetch(likeForm.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                body: new FormData(likeForm),
+                signal: controller.signal,
+                cache: 'no-store'
+            }).then(function (response) {
+                return response.json().then(function (result) {
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || '点赞暂未完成，请稍后重试。');
+                    }
+                    if (!Number.isSafeInteger(result.count) || result.count < 0 || result.liked !== true) {
+                        throw new Error('未能确认点赞结果，请重试。');
+                    }
+                    likeForm.querySelector('[data-like-count]').textContent = result.count.toLocaleString('en-US');
+                    likeForm.querySelector('[data-like-label]').textContent = '已赞';
+                    likeButton.setAttribute('aria-pressed', 'true');
+                    likeFeedback.textContent = '点赞成功，共 ' + result.count.toLocaleString('en-US') + ' 赞。';
+                });
+            }).catch(function (error) {
+                likeButton.disabled = false;
+                likeFeedback.classList.remove('visually-hidden');
+                likeFeedback.textContent = error.name === 'AbortError'
+                    ? '网络响应较慢，请刷新页面确认后重试。'
+                    : (error.message && error.message.indexOf('。') !== -1
+                        ? error.message : '连接失败，请检查网络后重试。');
+            }).finally(function () {
+                window.clearTimeout(timeout);
+                likeBusy = false;
+                likeButton.removeAttribute('aria-busy');
+            });
+        });
+    }
+
     var pendingCovers = Array.prototype.slice.call(document.querySelectorAll('.card-image.has-cover'));
     var coverDesktop = window.matchMedia('(min-width: 769px)');
     var coverObserver = null;

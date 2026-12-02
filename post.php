@@ -10,8 +10,29 @@
                 <span aria-hidden="true"> / </span>
                 <?php $this->category(', ', true, '未分类'); ?>
                 <span aria-hidden="true"> / </span>
-                <?php echo number_format(getPostViews((int) $this->cid)); ?> 阅读
+                <span class="post-stat">
+                    <?php echo renderIcon('view', 14); ?>
+                    <span><?php echo number_format(getPostViews((int) $this->cid)); ?> 阅读</span>
+                </span>
+                <?php if (themeCanLikePost($this)):
+                    $likeVisitor = themeLikeVisitor();
+                    $likeState = themePostLikeState((int) $this->cid);
+                ?>
+                <span aria-hidden="true"> / </span>
+                <form class="post-like" data-post-like method="post" action="<?php echo htmlspecialchars((string) $this->permalink, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="theme_like" value="1">
+                    <input type="hidden" name="theme_like_token" value="<?php echo htmlspecialchars(themeLikeToken((int) $this->cid, $likeVisitor), ENT_QUOTES, 'UTF-8'); ?>">
+                    <button class="post-like-button" type="submit" aria-pressed="<?php echo $likeState['liked'] ? 'true' : 'false'; ?>"<?php if ($likeState['liked'] || !$likeState['available']): ?> disabled<?php endif; ?>>
+                        <?php echo renderIcon('heart', 14); ?>
+                        <?php if ($likeState['available']): ?>
+                        <span data-like-count><?php echo number_format($likeState['count']); ?></span>
+                        <span data-like-label><?php echo $likeState['liked'] ? '已赞' : '赞'; ?></span>
+                        <?php else: ?>点赞暂不可用<?php endif; ?>
+                    </button>
+                </form>
+                <?php endif; ?>
             </div>
+            <p class="post-like-feedback visually-hidden" data-like-feedback role="status" aria-live="polite" aria-atomic="true"></p>
         </header>
 
         <aside class="post-toc" aria-label="文章目录" hidden>
