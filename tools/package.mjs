@@ -77,8 +77,10 @@ const completed = new Promise((resolvePromise, rejectPromise) => {
 });
 
 archive.pipe(output);
+// Keep the archive digest stable when Actions retries the same release commit.
+const entryDate = new Date('1980-01-01T00:00:00Z');
 for (const [i, name] of releaseFiles.entries()) {
-    archive.append(contents[i], { name: `${themeName}/${name}` });
+    archive.append(contents[i], { name: `${themeName}/${name}`, date: entryDate });
 }
 
 await archive.finalize();

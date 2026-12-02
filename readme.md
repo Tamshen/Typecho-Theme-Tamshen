@@ -114,7 +114,11 @@ npm run css:audit
 
 ## 发布
 
-发布版本来自 `index.php` 文件头中的 `@version`，同时用于 CSS/JavaScript 缓存参数和 ZIP 文件名。发布前先更新版本号，然后执行：
+日常在 `dev` 开发。准备发布时，在 `dev` 提高 `index.php` 文件头里的 `@version`（格式 `X.Y.Z`），再通过 PR 合入 `main`。版本号也用于 CSS/JavaScript 缓存参数和 ZIP 文件名。
+
+`dev` 和 PR 只做构建与校验；`main` 的 GitHub Actions 在测试通过后，用该提交创建 `vX.Y.Z` 正式 Release，自动上传主题 ZIP 和 `update.json`。版本已发布时跳过，不需要手动打标签、上传或填写 Token。
+
+如只需本地打包或排查构建问题，可执行：
 
 ```sh
 cd tools
@@ -132,7 +136,7 @@ dist/update.json
 
 安装包只收录发布白名单中的主题模板、运行资源、说明和第三方许可证，解压后得到 `tamshen/` 目录。Git 数据、开发工具、Node.js 依赖、本地配置、数据库和日志不会进入安装包。Git 源码导出也会排除开发工具等杂项，但不能替代带已构建资源的正式安装包。
 
-请从干净的工作区构建，把 `tamshen-版本号.zip` 和 `update.json` 一起上传到同一个 GitHub 正式 Release，再发布。`v版本号` 标签、`@version` 和 ZIP 文件名必须一致。`update.json` 记录版本、附件名和 ZIP 的 SHA-256，不放进 ZIP；生成后不要修改 ZIP。
+`update.json` 记录版本、附件名和 ZIP 的 SHA-256，不放进 ZIP；生成后不要修改 ZIP。仅在必须手动发版时，从干净的工作区构建，把 ZIP 和清单一起上传到同一个正式 Release。
 
 上传前可在主题根目录执行 `php tools/test-update.php /path/to/typecho dist/tamshen-版本号.zip`，检查发布包能否被更新器接受，并在临时目录中验证备份和回滚。
 
