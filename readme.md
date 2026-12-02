@@ -18,7 +18,7 @@
 
 ## 安装
 
-1. 下载发布包 `tamshen-版本号.zip`。
+1. 到 [GitHub Releases](https://github.com/Tamshen/Typecho-Theme-Tamshen/releases) 下载 `tamshen-版本号.zip` 附件，不要选 “Source code (zip)” 或 “Code → Download ZIP”。
 2. 解压到 Typecho 的 `usr/themes/`，确保目录名为 `tamshen`。
 3. 在 Typecho 后台进入“控制台 → 外观”，启用 Tamshen。
 4. 进入主题设置完成首页、Logo、页脚和前端功能配置。
@@ -44,6 +44,16 @@
 - **恢复手动备份**：恢复后，这份配置也会成为切回主题时自动使用的最近配置。
 
 配置和备份都只存数据库，不读写 PHP 配置文件。备份不包含文章、评论、主题文件或 Typecho 的全站首页设置。
+
+## 在线更新
+
+在 Typecho 后台进入“控制台 → 外观 → 设置外观”，在“主题在线更新”中点“检查更新”。后台只在手动检查时读取 GitHub 最新正式发行版，不检查预发布版本或开发分支，也不会自动安装。检测结果有效期为 15 分钟；有新版时再点“更新至 …”确认安装。
+
+- 版本检查读取 GitHub 官方 `/releases/latest` 跳转和同一版本的 `update.json` 附件，不调用 REST API，也不需要 Token。没有校验清单的发行版仍会显示版本号，但只能手动安装。
+- 在线安装需要 PHP HTTPS 文件访问、`ZipArchive`、可写的主题目录与上级目录，以及允许 PHP 访问的站点公开目录之外、同一文件系统上的私有工作目录。服务器需能访问 GitHub 网页与 Release 下载域名。
+- Git 工作区、独立挂载的主题目录和符号链接目录只提示新版，不从后台覆盖；请用原有部署方式更新。
+- 更新会校验发行安装包的 SHA-256、目录结构和版本。旧主题目录保留为备份；替换或复核失败会尝试自动恢复。数据库里的主题设置不受影响，自定义主题文件不会合并到新版。
+- 备份保存在站点公开目录外的 `.tamshen-update-*` 私有工作目录（优先尝试公开目录的上级，必要时使用合适的 PHP 临时目录）。建议定期手动清理不再需要的 `backup-*`；如需手动回滚，先备份当前目录，再从中取出对应旧目录并恢复到 `usr/themes/tamshen`。
 
 ## 文章点赞
 
@@ -117,9 +127,14 @@ npm run check
 
 ```text
 dist/tamshen-版本号.zip
+dist/update.json
 ```
 
-压缩包包含可直接安装的 `tamshen/` 顶层目录，不包含 Git 数据、开发工具和 Node.js 依赖。
+安装包只收录发布白名单中的主题模板、运行资源、说明和第三方许可证，解压后得到 `tamshen/` 目录。Git 数据、开发工具、Node.js 依赖、本地配置、数据库和日志不会进入安装包。Git 源码导出也会排除开发工具等杂项，但不能替代带已构建资源的正式安装包。
+
+请从干净的工作区构建，把 `tamshen-版本号.zip` 和 `update.json` 一起上传到同一个 GitHub 正式 Release，再发布。`v版本号` 标签、`@version` 和 ZIP 文件名必须一致。`update.json` 记录版本、附件名和 ZIP 的 SHA-256，不放进 ZIP；生成后不要修改 ZIP。
+
+上传前可在主题根目录执行 `php tools/test-update.php /path/to/typecho dist/tamshen-版本号.zip`，检查发布包能否被更新器接受，并在临时目录中验证备份和回滚。
 
 ## 兼容性
 

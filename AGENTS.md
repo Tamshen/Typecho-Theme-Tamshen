@@ -32,7 +32,7 @@ PHP 模板无需编译。CSS 和 JavaScript 的压缩仅用于发布。
 - `cd tools && npm run build`：仅发布时生成压缩资源。
 - `cd tools && npm run check`：检查浏览器兼容基线和压缩产物一致性。
 - `cd tools && npm run css:audit`：报告可能未使用的 CSS，不直接修改源文件。
-- `cd tools && npm run package`：自动构建并输出 `dist/tamshen-版本号.zip`。
+- `cd tools && npm run package`：自动构建并输出 `dist/tamshen-版本号.zip` 和 `dist/update.json`；两者作为同一个正式 Release 的附件上传。
 
 在 Typecho 安装根目录运行 `php -S 127.0.0.1:8000` 启动本地服务。随后在 Typecho 后台启用 `tamshen`，访问 `http://127.0.0.1:8000`。
 

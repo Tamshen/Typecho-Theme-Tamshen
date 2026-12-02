@@ -102,6 +102,8 @@ function themeConfig($form)
 
     if (defined('__TYPECHO_ADMIN__') && __TYPECHO_ADMIN__) {
         themeSettingsAddControls($form);
+        require_once __DIR__ . '/function/update-admin.php';
+        themeUpdateAddPanel($form);
     }
 }
 
@@ -113,6 +115,11 @@ function themeConfigHandle(array $settings, bool $isInit): void
         return;
     }
 
+    if (array_key_exists('theme_update_action', $_POST)) {
+        require_once __DIR__ . '/function/update-admin.php';
+        themeUpdateHandleRequest($_POST['theme_update_action']);
+        return;
+    }
     $action = themeSettingsRequestAction();
     if ($action !== null) {
         themeSettingsHandleManual($action);
